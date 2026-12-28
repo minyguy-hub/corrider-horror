@@ -10,7 +10,7 @@
     .btn {
       position: fixed; bottom: 24px; pointer-events: auto;
       padding: 16px 22px; border: 1px solid #666; border-radius: 12px;
-      background: rgba(15, 15, 15, 0.8); color: #eee; font-weight: 700; font-size: 15px;
+      background: rgba(15, 15, 15, 0.82); color: #eee; font-weight: 700; font-size: 15px;
       user-select: none; -webkit-user-select: none;
     }
     #moveBtn { left: 20px; }
@@ -20,13 +20,19 @@
       color: #ddd; font-size: 14px; text-shadow: 0 1px 4px #000;
       display: flex; justify-content: space-between;
     }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle, rgba(0,0,0,0) 42%, rgba(90,0,0,0.0) 75%, rgba(60,0,0,0.75) 100%);
+      transition: opacity 0.12s linear;
+      opacity: 0;
+    }
     #overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.92);
       color: #fff; display: none; flex-direction: column;
       align-items: center; justify-content: center; text-align: center;
       pointer-events: auto; padding: 24px;
     }
-    #overlay h1 { margin: 0 0 10px; font-size: 32px; letter-spacing: 2px; }
+    #overlay h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: 3px; color: #ff3b3b; }
     #overlay p { margin: 0 0 24px; color: #bbb; }
     #restartBtn {
       padding: 14px 28px; font-size: 16px; font-weight: 700;
@@ -36,6 +42,7 @@
 </head>
 <body>
   <div id="hud">
+    <div id="vignette"></div>
     <div id="msg">
       <span id="status">Find the Exit Door</span>
       <span id="lightStatus">LIGHT: ON</span>
@@ -69,10 +76,10 @@
     const WALL_H = 3.6;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x020204);
-    scene.fog = new THREE.FogExp2(0x020204, 0.085);
+    scene.background = new THREE.Color(0x020102);
+    scene.fog = new THREE.FogExp2(0x020102, 0.095);
 
-    const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 60);
     camera.rotation.order = 'YXZ';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -80,21 +87,55 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // Dim ambient light so walls are faintly readable
-    scene.add(new THREE.AmbientLight(0x1a1f2a, 0.45));
+    // Web Audio horror drone + heartbeat (unlocks on first tap)
+    let audioCtx = null, heartbeatTimer = 0;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playHeartbeat(volume = 0.25) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(68, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.19);
+    }
+    function playScreech() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(720, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.45);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.5);
+    }
+
+    scene.add(new THREE.AmbientLight(0x161218, 0.35));
 
     // Flashlight attached to camera
-    const flashlight = new THREE.SpotLight(0xfff5dd, 18, 22, Math.PI / 5.5, 0.45, 1.3);
+    const flashlight = new THREE.SpotLight(0xfff1d6, 20, 22, Math.PI / 5.5, 0.45, 1.3);
     flashlight.position.set(0, 0, 0);
     flashlight.target.position.set(0, 0, -1);
     camera.add(flashlight);
     camera.add(flashlight.target);
     scene.add(camera);
 
-    // Materials
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.92 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.95 });
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 1.0 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x353338, roughness: 0.92 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e1c20, roughness: 0.95 });
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x121114, roughness: 1.0 });
 
     const wallGeo = new THREE.BoxGeometry(TILE, WALL_H, TILE);
     const floorGeo = new THREE.PlaneGeometry(TILE, TILE);
@@ -103,7 +144,6 @@
     let ghostStart = new THREE.Vector3(TILE * 3, 0, TILE * 5);
     let exitPos = new THREE.Vector3(TILE * 7, 1.5, TILE * 7);
 
-    // Build maze
     for (let z = 0; z < MAP.length; z++) {
       for (let x = 0; x < MAP[z].length; x++) {
         const cell = MAP[z][x];
@@ -145,43 +185,74 @@
     }
 
     camera.position.copy(playerStart);
-    let yaw = -Math.PI / 2; // face down the first corridor (+X)
+    let yaw = -Math.PI / 2;
 
-    // Layered Wraith Ghost
+    // EXTREMELY SCARY WRAITH / BANSHEE GHOST
     const ghost = new THREE.Group();
-    const ghostBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xcfe8ff, emissive: 0x224466, emissiveIntensity: 0.8,
-      transparent: true, opacity: 0.65, depthWrite: false
+    const shroudMat = new THREE.MeshStandardMaterial({
+      color: 0x18141a, emissive: 0x3b0505, emissiveIntensity: 1.1,
+      roughness: 0.7, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false
     });
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 16, 1, true), ghostBodyMat);
-    body.position.y = 1.25;
-    ghost.add(body);
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.8, 12, 6, true), shroudMat);
+    cloak.position.y = 1.45;
+    ghost.add(cloak);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 16), ghostBodyMat);
-    head.position.y = 2.45;
-    ghost.add(head);
+    // Gaunt skull/face
+    const skullMat = new THREE.MeshStandardMaterial({
+      color: 0xd8cfc8, emissive: 0x240404, emissiveIntensity: 0.5, roughness: 0.85
+    });
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), skullMat);
+    skull.scale.set(0.85, 1.22, 0.92);
+    skull.position.set(0, 2.58, 0.05);
+    ghost.add(skull);
 
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
-    const eyeR = eyeL.clone();
-    eyeL.position.set(-0.12, 2.48, 0.28);
-    eyeR.position.set(0.12, 2.48, 0.28);
+    // Hollow jaw & screaming mouth
+    const mouth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.06, 0.34, 10),
+      new THREE.MeshBasicMaterial({ color: 0x050000 })
+    );
+    mouth.position.set(0, 2.34, 0.31);
+    ghost.add(mouth);
+
+    // Glowing blood-red eyes + outer aura
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const eyeGeo = new THREE.SphereGeometry(0.085, 10, 10);
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeL.position.set(-0.14, 2.66, 0.33);
+    eyeR.position.set(0.14, 2.66, 0.33);
     ghost.add(eyeL, eyeR);
 
-    const ghostLight = new THREE.PointLight(0x66aaff, 2.2, 7);
-    ghostLight.position.set(0, 2.0, 0.4);
+    // Jagged reaching arms / tendrils
+    const armGeo = new THREE.ConeGeometry(0.09, 1.25, 6);
+    const armL = new THREE.Mesh(armGeo, shroudMat);
+    const armR = new THREE.Mesh(armGeo, shroudMat);
+    armL.position.set(-0.78, 1.95, 0.35);
+    armR.position.set(0.78, 1.95, 0.35);
+    armL.rotation.set(Math.PI * 0.42, 0, -0.35);
+    armR.rotation.set(Math.PI * 0.42, 0, 0.35);
+    ghost.add(armL, armR);
+
+    // Dark smoke halo rings
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x660000, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false
+    });
+    const halo1 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.92, 18), haloMat);
+    halo1.rotation.x = Math.PI / 2;
+    halo1.position.y = 2.6;
+    ghost.add(halo1);
+
+    const ghostLight = new THREE.PointLight(0xff1a1a, 3.8, 9);
+    ghostLight.position.set(0, 2.3, 0.6);
     ghost.add(ghostLight);
 
     ghost.position.copy(ghostStart);
     scene.add(ghost);
 
-    // Collision helper (grid-based)
     function isWall(wx, wz, radius = 0.55) {
       const checks = [
-        [wx + radius, wz + radius],
-        [wx - radius, wz + radius],
-        [wx + radius, wz - radius],
-        [wx - radius, wz - radius]
+        [wx + radius, wz + radius], [wx - radius, wz + radius],
+        [wx + radius, wz - radius], [wx - radius, wz - radius]
       ];
       for (const [cx, cz] of checks) {
         const gx = Math.round(cx / TILE);
@@ -192,7 +263,6 @@
       return false;
     }
 
-    // Check if the player's flashlight beam is hitting the ghost
     function isGhostInLight() {
       if (!flashlightOn) return false;
       const toGhost = new THREE.Vector3().subVectors(ghost.position, camera.position);
@@ -206,35 +276,34 @@
       lookDir.y = 0;
       lookDir.normalize();
 
-      return lookDir.dot(toGhost) > 0.72; // inside flashlight cone
+      return lookDir.dot(toGhost) > 0.72;
     }
 
-    // Controls
-    let moving = false;
-    let flashlightOn = true;
-    let gameOver = false;
+    let moving = false, flashlightOn = true, gameOver = false, wasFrozen = false;
 
     const moveBtn = document.getElementById('moveBtn');
     const lightBtn = document.getElementById('lightBtn');
     const lightStatus = document.getElementById('lightStatus');
     const statusEl = document.getElementById('status');
+    const vignette = document.getElementById('vignette');
     const overlay = document.getElementById('overlay');
     const overTitle = document.getElementById('overTitle');
     const overText = document.getElementById('overText');
 
-    moveBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); moving = true; });
+    moveBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); moving = true; });
     addEventListener('pointerup', () => moving = false);
     addEventListener('pointercancel', () => moving = false);
 
     lightBtn.addEventListener('click', () => {
+      ensureAudio();
       flashlightOn = !flashlightOn;
       flashlight.visible = flashlightOn;
       lightStatus.textContent = flashlightOn ? 'LIGHT: ON' : 'LIGHT: OFF';
     });
 
-    // Drag anywhere else to look around
     let dragging = false, lastX = 0;
     renderer.domElement.addEventListener('pointerdown', (e) => {
+      ensureAudio();
       dragging = true;
       lastX = e.clientX;
     });
@@ -250,11 +319,13 @@
     function endGame(won) {
       gameOver = true;
       moving = false;
+      vignette.style.opacity = '0';
+      if (!won) playScreech();
       overlay.style.display = 'flex';
       overTitle.textContent = won ? 'YOU ESCAPED!' : 'CAUGHT!';
       overText.textContent = won
-        ? 'You made it through the maze to the exit door.'
-        : 'The ghost reached you. Keep your light on it to freeze it!';
+        ? 'You survived the maze.'
+        : 'It caught you in the dark. Keep your light on it to freeze it!';
     }
 
     document.getElementById('restartBtn').addEventListener('click', () => {
@@ -283,7 +354,6 @@
       if (!gameOver) {
         camera.rotation.y = yaw;
 
-        // Player movement with wall sliding
         if (moving) {
           const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
           const step = 4.2 * dt;
@@ -293,41 +363,73 @@
           if (!isWall(camera.position.x, nz)) camera.position.z = nz;
         }
 
-        // Ghost behavior
         const frozen = isGhostInLight();
         const toPlayer = new THREE.Vector3().subVectors(camera.position, ghost.position);
         toPlayer.y = 0;
         const dist = toPlayer.length();
 
+        // Blood vignette & heartbeat proximity terror
+        const danger = Math.max(0, Math.min(1, 1 - dist / 14));
+        vignette.style.opacity = (frozen ? danger * 0.35 : danger * 0.95).toFixed(2);
+
+        if (!frozen && dist < 13) {
+          heartbeatTimer -= dt * (1.2 + danger * 3.0);
+          if (heartbeatTimer <= 0) {
+            playHeartbeat(0.12 + danger * 0.35);
+            heartbeatTimer = 1;
+          }
+        }
+
+        // Flashlight flicker when ghost is very close
+        if (flashlightOn && dist < 7 && !frozen) {
+          flashlight.intensity = Math.random() < 0.18 ? 2 : 20;
+        } else if (flashlightOn) {
+          flashlight.intensity = 20;
+        }
+
         if (frozen) {
+          wasFrozen = true;
           statusEl.textContent = 'GHOST FROZEN IN LIGHT!';
-          ghostBodyMat.emissive.setHex(0x88ccff);
-          ghostLight.intensity = 3.2;
-          eyeMat.color.setHex(0x88ddff);
+          shroudMat.emissive.setHex(0x1b4f72);
+          ghostLight.color.setHex(0x88ccff);
+          ghostLight.intensity = 3.5;
+          eyeMat.color.setHex(0xaeeaff);
+          ghost.position.x += (Math.random() - 0.5) * 0.03; // trembling freeze
         } else {
-          statusEl.textContent = 'Find the green Exit Door';
-          ghostBodyMat.emissive.setHex(0x331111);
-          ghostLight.intensity = 1.2 + Math.random() * 0.8;
-          eyeMat.color.setHex(0xff2222);
+          if (wasFrozen) {
+            playScreech();
+            wasFrozen = false;
+          }
+          statusEl.textContent = dist < 9 ? 'IT IS RIGHT BEHIND YOU!' : 'Find the green Exit Door';
+          shroudMat.emissive.setHex(0x4a0404);
+          ghostLight.color.setHex(0xff1a1a);
+          ghostLight.intensity = 2.6 + Math.random() * 2.8;
+          eyeMat.color.setHex(0xff0000);
 
           if (dist > 0.05) {
             toPlayer.normalize();
-            const speed = 2.0;
+            const speed = dist < 8 ? 2.65 : 2.05;
             const gnx = ghost.position.x + toPlayer.x * speed * dt;
             const gnz = ghost.position.z + toPlayer.z * speed * dt;
-            // Slide along maze walls so it hunts without teleporting out
             if (!isWall(gnx, ghost.position.z, 0.45)) ghost.position.x = gnx;
             if (!isWall(ghost.position.x, gnz, 0.45)) ghost.position.z = gnz;
           }
         }
 
         ghost.lookAt(camera.position.x, ghost.position.y, camera.position.z);
-        ghost.position.y = Math.sin(now * 0.005) * 0.1;
+        ghost.position.y = Math.sin(now * 0.009) * 0.14;
+        halo1.rotation.z = now * 0.003;
+        mouth.scale.y = 0.8 + Math.abs(Math.sin(now * 0.015)) * 0.9;
 
-        // Lose check
+        // Camera shake when very close
+        if (dist < 4.2 && !frozen) {
+          camera.position.y = 1.6 + (Math.random() - 0.5) * 0.12;
+        } else {
+          camera.position.y = 1.6;
+        }
+
         if (dist < 1.15) endGame(false);
 
-        // Win check (exit door)
         const distExit = Math.hypot(camera.position.x - exitPos.x, camera.position.z - exitPos.z);
         if (distExit < 1.6) endGame(true);
       }
