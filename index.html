@@ -87,7 +87,6 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // Web Audio horror drone + heartbeat (unlocks on first tap)
     let audioCtx = null, heartbeatTimer = 0;
     function ensureAudio() {
       if (!audioCtx) {
@@ -125,7 +124,6 @@
 
     scene.add(new THREE.AmbientLight(0x161218, 0.35));
 
-    // Flashlight attached to camera
     const flashlight = new THREE.SpotLight(0xfff1d6, 20, 22, Math.PI / 5.5, 0.45, 1.3);
     flashlight.position.set(0, 0, 0);
     flashlight.target.position.set(0, 0, -1);
@@ -187,63 +185,113 @@
     camera.position.copy(playerStart);
     let yaw = -Math.PI / 2;
 
-    // EXTREMELY SCARY WRAITH / BANSHEE GHOST
+    // HOODED SCREAM-MASK GHOST
+    function makeScreamMaskTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createRadialGradient(256, 230, 40, 256, 260, 260);
+      grad.addColorStop(0, '#eef5ff');
+      grad.addColorStop(0.7, '#b7c7d9');
+      grad.addColorStop(1, '#4c5b6e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.fillStyle = '#05070b';
+      ctx.beginPath();
+      ctx.ellipse(185, 210, 44, 66, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(327, 210, 44, 66, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(256, 255);
+      ctx.lineTo(232, 305);
+      ctx.lineTo(280, 305);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(256, 392, 46, 86, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
     const ghost = new THREE.Group();
+
     const shroudMat = new THREE.MeshStandardMaterial({
-      color: 0x18141a, emissive: 0x3b0505, emissiveIntensity: 1.1,
-      roughness: 0.7, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false
+      color: 0xcfe2f7,
+      emissive: 0x1a2c42,
+      emissiveIntensity: 0.75,
+      roughness: 0.85,
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.DoubleSide,
+      depthWrite: false
     });
-    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.8, 12, 6, true), shroudMat);
+
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.9, 18, 8, true), shroudMat);
     cloak.position.y = 1.45;
     ghost.add(cloak);
 
-    // Gaunt skull/face
-    const skullMat = new THREE.MeshStandardMaterial({
-      color: 0xd8cfc8, emissive: 0x240404, emissiveIntensity: 0.5, roughness: 0.85
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 18), shroudMat);
+    hood.scale.set(0.95, 1.25, 1.05);
+    hood.position.set(0, 2.52, -0.05);
+    ghost.add(hood);
+
+    const maskMat = new THREE.MeshStandardMaterial({
+      map: makeScreamMaskTexture(),
+      emissive: 0x121c26,
+      emissiveIntensity: 0.45,
+      roughness: 0.75
     });
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), skullMat);
-    skull.scale.set(0.85, 1.22, 0.92);
-    skull.position.set(0, 2.58, 0.05);
-    ghost.add(skull);
+    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.41, 20, 20), maskMat);
+    mask.scale.set(0.84, 1.18, 0.58);
+    mask.position.set(0, 2.48, 0.27);
+    ghost.add(mask);
 
-    // Hollow jaw & screaming mouth
-    const mouth = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.06, 0.34, 10),
-      new THREE.MeshBasicMaterial({ color: 0x050000 })
-    );
-    mouth.position.set(0, 2.34, 0.31);
-    ghost.add(mouth);
-
-    // Glowing blood-red eyes + outer aura
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const eyeGeo = new THREE.SphereGeometry(0.085, 10, 10);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
+    const eyeGeo = new THREE.SphereGeometry(0.055, 10, 10);
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
     const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.14, 2.66, 0.33);
-    eyeR.position.set(0.14, 2.66, 0.33);
+    eyeL.position.set(-0.12, 2.56, 0.49);
+    eyeR.position.set(0.12, 2.56, 0.49);
     ghost.add(eyeL, eyeR);
 
-    // Jagged reaching arms / tendrils
-    const armGeo = new THREE.ConeGeometry(0.09, 1.25, 6);
-    const armL = new THREE.Mesh(armGeo, shroudMat);
-    const armR = new THREE.Mesh(armGeo, shroudMat);
-    armL.position.set(-0.78, 1.95, 0.35);
-    armR.position.set(0.78, 1.95, 0.35);
-    armL.rotation.set(Math.PI * 0.42, 0, -0.35);
-    armR.rotation.set(Math.PI * 0.42, 0, 0.35);
+    const clawMat = new THREE.MeshStandardMaterial({ color: 0x141920, roughness: 0.9 });
+    const armL = new THREE.Group();
+    const armR = new THREE.Group();
+
+    const sleeveGeo = new THREE.ConeGeometry(0.32, 1.35, 10, 1, true);
+    const sleeveL = new THREE.Mesh(sleeveGeo, shroudMat);
+    const sleeveR = new THREE.Mesh(sleeveGeo, shroudMat);
+    sleeveL.rotation.x = Math.PI * 0.48;
+    sleeveR.rotation.x = Math.PI * 0.48;
+    armL.add(sleeveL);
+    armR.add(sleeveR);
+
+    for (let i = -2; i <= 2; i++) {
+      const fingerL = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.36, 6), clawMat);
+      fingerL.position.set(i * 0.065, 0.04, 0.78);
+      fingerL.rotation.x = Math.PI * 0.58;
+      armL.add(fingerL);
+
+      const fingerR = fingerL.clone();
+      armR.add(fingerR);
+    }
+
+    armL.position.set(-0.78, 1.95, 0.25);
+    armR.position.set(0.78, 1.95, 0.25);
     ghost.add(armL, armR);
 
-    // Dark smoke halo rings
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0x660000, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false
-    });
-    const halo1 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.92, 18), haloMat);
-    halo1.rotation.x = Math.PI / 2;
-    halo1.position.y = 2.6;
-    ghost.add(halo1);
-
-    const ghostLight = new THREE.PointLight(0xff1a1a, 3.8, 9);
-    ghostLight.position.set(0, 2.3, 0.6);
+    const ghostLight = new THREE.PointLight(0x7ab8ff, 3.2, 9);
+    ghostLight.position.set(0, 2.25, 0.75);
     ghost.add(ghostLight);
 
     ghost.position.copy(ghostStart);
@@ -368,7 +416,6 @@
         toPlayer.y = 0;
         const dist = toPlayer.length();
 
-        // Blood vignette & heartbeat proximity terror
         const danger = Math.max(0, Math.min(1, 1 - dist / 14));
         vignette.style.opacity = (frozen ? danger * 0.35 : danger * 0.95).toFixed(2);
 
@@ -380,7 +427,6 @@
           }
         }
 
-        // Flashlight flicker when ghost is very close
         if (flashlightOn && dist < 7 && !frozen) {
           flashlight.intensity = Math.random() < 0.18 ? 2 : 20;
         } else if (flashlightOn) {
@@ -394,7 +440,7 @@
           ghostLight.color.setHex(0x88ccff);
           ghostLight.intensity = 3.5;
           eyeMat.color.setHex(0xaeeaff);
-          ghost.position.x += (Math.random() - 0.5) * 0.03; // trembling freeze
+          ghost.position.x += (Math.random() - 0.5) * 0.03;
         } else {
           if (wasFrozen) {
             playScreech();
@@ -418,10 +464,9 @@
 
         ghost.lookAt(camera.position.x, ghost.position.y, camera.position.z);
         ghost.position.y = Math.sin(now * 0.009) * 0.14;
-        halo1.rotation.z = now * 0.003;
-        mouth.scale.y = 0.8 + Math.abs(Math.sin(now * 0.015)) * 0.9;
+        armL.rotation.z = Math.sin(now * 0.008) * 0.14;
+        armR.rotation.z = -Math.sin(now * 0.008) * 0.14;
 
-        // Camera shake when very close
         if (dist < 4.2 && !frozen) {
           camera.position.y = 1.6 + (Math.random() - 0.5) * 0.12;
         } else {
